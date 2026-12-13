@@ -48,6 +48,16 @@ class RuleSetParsingTests(unittest.TestCase):
     def test_wildcard_custom_domain_means_suffix(self):
         self.assertEqual(build.normalize_domain("*.Example.COM."), "example.com")
 
+    def test_leading_dot_suffix_is_preserved(self):
+        domains, subnets = build.parse_ruleset({"version": 3, "rules": [
+            {"domain_suffix": [".ua"]}
+        ]}, "fixture")
+        self.assertEqual(domains, [{"domain_suffix": ".ua"}])
+        self.assertEqual(subnets, [])
+
+    def test_text_source_can_contain_leading_dot_suffix(self):
+        self.assertEqual(build.normalize_domain(".ua", "fixture:1", allow_leading_dot=True), ".ua")
+
     def test_invalid_domain_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "invalid domain"):
             build.normalize_domain("https://example.com")

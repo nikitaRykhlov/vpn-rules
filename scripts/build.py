@@ -89,7 +89,7 @@ def source_data(spec, temp, sing_box):
         if kind == "subnets":
             fail(f"invalid IP/CIDR at {spec['name']}:{number}: {value}")
         if kind == "domains" or kind == "auto":
-            domains.append(normalize_domain(value, f"{spec['name']}:{number}"))
+            domains.append(normalize_domain(value, f"{spec['name']}:{number}", allow_leading_dot=True))
         else:
             fail(f"plain text source kind must be domains or subnets: {spec['name']}")
     if kind == "domains" and cidrs:
@@ -104,15 +104,18 @@ def source_data(spec, temp, sing_box):
     return {"version": 3, "rules": rules}
 
 
-def normalize_domain(value, where="domain"):
+def normalize_domain(value, where="domain", allow_leading_dot=False):
     value = value.strip().lower().rstrip(".")
     if value.startswith("*."):
         value = value[2:]
+    leading_dot = allow_leading_dot and value.startswith(".")
+    if leading_dot:
+        value = value[1:]
     if not value or len(value) > 253 or any(not p or len(p) > 63 for p in value.split(".")):
         fail(f"invalid domain at {where}: {value!r}")
     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*", value):
         fail(f"invalid domain at {where}: {value!r}")
-    return value
+    return ("." if leading_dot else "") + value
 
 
 def ip_sort_key(value):
@@ -163,6 +166,8 @@ def parse_ruleset(document, source_name):
             for value in vals:
                 if key == "domain":
                     domains.append({key: normalize_domain(value, source_name)})
+                elif key == "domain_suffix":
+                    domains.append({key: normalize_domain(value, source_name, allow_leading_dot=True)})
                 else:
                     if not isinstance(value, str) or not value:
                         fail(f"{source_name}: invalid {key} value in rule {idx}")
@@ -191,7 +196,7 @@ def read_custom(path, kind):
         except ValueError:
             if kind == "subnets":
                 fail(f"invalid subnet in {path}:{n}: {val}")
-            domains.append(normalize_domain(val, f"{path}:{n}"))
+            domains.append(normalize_domain(val, f"{path}:{n}", allow_leading_dot=True))
     if kind == "domains" and subnets:
         fail(f"IP/CIDR found in domain custom list {path}")
     if kind == "subnets" and domains:
