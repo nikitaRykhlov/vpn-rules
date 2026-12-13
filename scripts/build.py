@@ -123,6 +123,9 @@ def ip_sort_key(value):
 def parse_ruleset(document, source_name):
     if not isinstance(document, dict) or not isinstance(document.get("rules"), list):
         fail(f"{source_name}: expected sing-box rule-set JSON with rules array")
+    version = document.get("version")
+    if not isinstance(version, int) or version < 1 or version > 5:
+        fail(f"{source_name}: unsupported or missing sing-box rule-set version: {version!r}")
     domains, subnets = [], []
     for idx, rule in enumerate(document["rules"]):
         if not isinstance(rule, dict):
@@ -132,10 +135,11 @@ def parse_ruleset(document, source_name):
         if unsupported:
             fail(f"{source_name}: cannot preserve rule {idx} selectors: {', '.join(sorted(unsupported))}")
         dkeys, ikeys = keys & set(DOMAIN_KEYS), keys & set(IP_KEYS)
-        if dkeys and ikeys:
-            fail(f"{source_name}: rule {idx} mixes domain and IP selectors; refusing semantic change")
         if not dkeys and not ikeys:
             fail(f"{source_name}: rule {idx} has no supported domain/IP selector")
+        # Sing-box Headless Rule treats domain selectors and ip_cidr as alternatives
+        # (OR). Splitting these fields into separate domain and subnet lists preserves
+        # that meaning as long as no other matching conditions are present.
         for key in dkeys:
             vals = rule[key]
             if not isinstance(vals, list) or not vals:
@@ -213,8 +217,9 @@ def build(profile, sing_box):
                 all_values[direction][1].extend(ip)
             custom_d, custom_ip = read_custom(profile_dir / direction / "additional.lst", "domains")
             all_values[direction][0].extend({"domain_suffix": d} for d in custom_d)
-        # Prefer direct by removing exact duplicate selector values from VPN. Broader suffix/IP overlap
-        # cannot be represented as a simple list subtraction and Podkop ordering handles it at runtime.
+        # Exclusion is what guarantees DIRECT precedence for any overlap in Podkop.
+        # Remove exact duplicates here to keep the VPN artifact smaller; broader overlaps
+        # remain represented accurately in both source lists.
         direct_domain_keys = {json.dumps(x, sort_keys=True) for x in all_values["direct"][0]}
         vpn_domains = [x for x in all_values["vpn"][0] if json.dumps(x, sort_keys=True) not in direct_domain_keys]
         direct_cidrs = set(all_values["direct"][1])

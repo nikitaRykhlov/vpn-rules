@@ -28,10 +28,17 @@ class RuleSetParsingTests(unittest.TestCase):
         self.assertEqual(domains, [])
         self.assertEqual(set(subnets), {"192.0.2.1/32", "2001:db8::/32"})
 
-    def test_mixed_domain_and_ip_rule_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "mixes domain and IP"):
+    def test_domain_and_ip_alternatives_can_be_split(self):
+        domains, subnets = build.parse_ruleset({"version": 3, "rules": [
+            {"domain_suffix": ["example.com"], "ip_cidr": ["192.0.2.0/24"]}
+        ]}, "fixture")
+        self.assertEqual(domains, [{"domain_suffix": "example.com"}])
+        self.assertEqual(subnets, ["192.0.2.0/24"])
+
+    def test_mixed_selectors_with_extra_condition_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "cannot preserve"):
             build.parse_ruleset({"version": 3, "rules": [
-                {"domain_suffix": ["example.com"], "ip_cidr": ["192.0.2.0/24"]}
+                {"domain_suffix": ["example.com"], "ip_cidr": ["192.0.2.0/24"], "port": [443]}
             ]}, "fixture")
 
     def test_unknown_selector_is_rejected(self):
