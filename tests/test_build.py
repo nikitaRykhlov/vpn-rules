@@ -1,4 +1,5 @@
 import importlib.util
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -78,6 +79,61 @@ class RuleSetParsingTests(unittest.TestCase):
             build.render_subnet_list(["192.0.2.0/24"]),
             "# Review only; one normalized IP/CIDR per line.\n192.0.2.0/24\n",
         )
+
+    def test_local_list_source_is_loaded_from_direction_directory(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source_dir = Path(temp_dir) / "vpn"
+            source_dir.mkdir()
+            (source_dir / "additional.lst").write_text("glassdoor.com\n", encoding="utf-8")
+            stage = Path(temp_dir) / "stage"
+            stage.mkdir()
+            document = build.source_data({
+                "name": "custom-domains",
+                "path": "additional.lst",
+                "format": "lst",
+                "kind": "domains",
+            }, stage, "sing-box", source_dir)
+        self.assertEqual(document, {"version": 3, "rules": [{"domain_suffix": ["glassdoor.com"]}]})
+
+    def test_local_list_source_cannot_escape_direction_directory(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source_dir = Path(temp_dir) / "vpn"
+            source_dir.mkdir()
+            stage = Path(temp_dir) / "stage"
+            stage.mkdir()
+            with self.assertRaisesRegex(ValueError, "escapes"):
+                build.source_data({
+                    "name": "outside-file",
+                    "path": "../secret.lst",
+                    "format": "lst",
+                    "kind": "domains",
+                }, stage, "sing-box", source_dir)
+
+    def test_empty_local_domain_list_is_valid(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source_dir = Path(temp_dir) / "direct"
+            source_dir.mkdir()
+            (source_dir / "additional.lst").write_text("", encoding="utf-8")
+            stage = Path(temp_dir) / "stage"
+            stage.mkdir()
+            document = build.source_data({
+                "name": "custom-domains",
+                "path": "additional.lst",
+                "format": "lst",
+                "kind": "domains",
+            }, stage, "sing-box", source_dir)
+        self.assertEqual(document, {"version": 3, "rules": []})
+
+    def test_domain_selectors_are_aggregated_without_losing_types(self):
+        aggregated = build.aggregate_domain_selectors([
+            {"domain_suffix": "example.com"},
+            {"domain_suffix": "example.org"},
+            {"domain": "exact.example.net"},
+        ])
+        self.assertEqual(aggregated, [{
+            "domain": ["exact.example.net"],
+            "domain_suffix": ["example.com", "example.org"],
+        }])
 
 
 if __name__ == "__main__":

@@ -23,6 +23,12 @@
       "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Subnets/IPv6/telegram.lst",
       "format": "lst",
       "kind": "subnets"
+    },
+    {
+      "name": "additional-vpn-domains",
+      "path": "additional.lst",
+      "format": "lst",
+      "kind": "domains"
     }
   ]
 }

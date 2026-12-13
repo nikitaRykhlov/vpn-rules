@@ -25,7 +25,7 @@ Podkop supports `.srs` files in remote domain and subnet lists, so the URLs can 
 
 - VPN domains: edit [`inside/vpn/additional.lst`](inside/vpn/additional.lst). Put one domain on each line; it matches the domain and its subdomains. The initial entry is `glassdoor.com`.
 - DIRECT domains: edit [`inside/direct/additional.lst`](inside/direct/additional.lst) the same way. The file is empty initially.
-- External sources: add entries to a direction's JSON manifest. Each source uses `name`, `url`, `format` (`txt`, `lst`, `json`, or `srs`), and `kind` (`ruleset`, `domains`, or `subnets`; text sources may also use `auto`).
+- Sources: add entries to a direction's JSON manifest. Each source uses `name`, `format` (`txt`, `lst`, `json`, or `srs`), exactly one of `url` or `path`, and `kind` (`ruleset`, `domains`, or `subnets`; text sources may also use `auto`). Local `path` values are relative to that direction's directory. The editable `additional.lst` files are included as local sources in the same manifests as external lists.
 
 Custom lists are plain text and can be edited through GitHub's web interface. A commit that changes source files or the builder triggers the workflow immediately; it does not wait for the schedule.
 
@@ -39,7 +39,7 @@ Custom lists are plain text and can be edited through GitHub's web interface. A 
 
 TXT/LST sources may contain domains or IP/CIDR entries. JSON/SRS inputs preserve exact domains, suffixes (including a leading dot), keywords, regexes, and `ip_cidr`. In sing-box Headless Rules, these selectors are alternatives (OR), so a rule containing domain selectors and `ip_cidr` can be split safely between the domain and subnet SRS files. Other Headless Rule conditions are combined with those selectors; the builder rejects rules with ports, network conditions, `invert`, logical rules, or unknown conditions because splitting them into these two outputs would change their meaning. IP addresses are normalized to CIDR, domains are lowercased, and duplicates are removed deterministically.
 
-Extend the parser for a new rule type only with tests that verify its semantics. The build does not replace `dist` if any source download, parsing, compilation, or validation fails; it restores the previous directory if swapping the generated directory fails. The sing-box compiler is pinned to `1.14.4`, matching the engine version documented for Podkop 0.7.24. Generated binary sets are also checked by decompiling them.
+The builder combines values for each domain selector into one compact Headless Rule per domain SRS instead of emitting a separate rule for every domain. Extend the parser for a new rule type only with tests that verify its semantics. The build does not replace `dist` if any source download, parsing, compilation, or validation fails; it restores the previous directory if swapping the generated directory fails. The sing-box compiler is pinned to `1.14.4`, matching the engine version documented for Podkop 0.7.24. Generated binary sets are also checked by decompiling them.
 
 ## Build locally
 

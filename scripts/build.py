@@ -59,11 +59,26 @@ def decompile(path, sing_box):
     return load_json(output)
 
 
-def source_data(spec, temp, sing_box):
+def source_data(spec, temp, sing_box, source_dir):
     fmt = spec["format"]
     if fmt not in ("txt", "lst", "json", "srs"):
         fail(f"unsupported source format {fmt!r} in {spec['name']}")
-    data = fetch(spec["url"])
+    has_url = "url" in spec
+    has_path = "path" in spec
+    if has_url == has_path:
+        fail(f"source {spec['name']} must define exactly one of url or path")
+    if has_url:
+        data = fetch(spec["url"])
+    else:
+        local_path = (source_dir / spec["path"]).resolve()
+        try:
+            local_path.relative_to(source_dir.resolve())
+        except ValueError:
+            fail(f"local source path escapes its direction directory: {spec['path']}")
+        try:
+            data = local_path.read_bytes()
+        except OSError as exc:
+            fail(f"cannot read local source {local_path}: {exc}")
     path = temp / (spec["name"] + "." + fmt)
     path.write_bytes(data)
     kind = spec.get("kind", "auto")
@@ -127,7 +142,16 @@ def render_domain_list(rules):
     """Render a readable review artifact without discarding selector types."""
     lines = ["# Review only; this file is not a Podkop-importable domain list."]
     for key in DOMAIN_KEYS:
-        values = sorted({rule[key] for rule in rules if key in rule})
+        values = set()
+        for rule in rules:
+            if key not in rule:
+                continue
+            selector_values = rule[key]
+            if isinstance(selector_values, str):
+                values.add(selector_values)
+            else:
+                values.update(selector_values)
+        values = sorted(values)
         if not values:
             continue
         lines.extend(["", f"# selector: {key}"])
@@ -184,24 +208,17 @@ def parse_ruleset(document, source_name):
     return domains, subnets
 
 
-def read_custom(path, kind):
-    lines = path.read_text(encoding="utf-8").splitlines()
-    domains, subnets = [], []
-    for n, line in enumerate(lines, 1):
-        val = line.split("#", 1)[0].strip()
-        if not val:
-            continue
-        try:
-            subnets.append(str(ipaddress.ip_network(val, strict=False)))
-        except ValueError:
-            if kind == "subnets":
-                fail(f"invalid subnet in {path}:{n}: {val}")
-            domains.append(normalize_domain(val, f"{path}:{n}", allow_leading_dot=True))
-    if kind == "domains" and subnets:
-        fail(f"IP/CIDR found in domain custom list {path}")
-    if kind == "subnets" and domains:
-        fail(f"domain found in subnet custom list {path}")
-    return domains, subnets
+def aggregate_domain_selectors(selectors):
+    values_by_key = {key: set() for key in DOMAIN_KEYS}
+    for selector in selectors:
+        for key, values in selector.items():
+            values_by_key[key].update(values if isinstance(values, list) else [values])
+    aggregated = {
+        key: sorted(values)
+        for key, values in values_by_key.items()
+        if values
+    }
+    return [aggregated] if aggregated else []
 
 
 def compile_set(json_path, output, sing_box):
@@ -231,13 +248,11 @@ def build(profile, sing_box):
             if not isinstance(manifest.get("sources"), list):
                 fail(f"{manifest_path}: expected sources array")
             for spec in manifest["sources"]:
-                if not all(k in spec for k in ("name", "url", "format")):
+                if not all(k in spec for k in ("name", "format")) or ("url" in spec) == ("path" in spec):
                     fail(f"incomplete source entry in {manifest_path}: {spec}")
-                d, ip = parse_ruleset(source_data(spec, stage, sing_box), spec["name"])
+                d, ip = parse_ruleset(source_data(spec, stage, sing_box, manifest_path.parent), spec["name"])
                 all_values[direction][0].extend(d)
                 all_values[direction][1].extend(ip)
-            custom_d, custom_ip = read_custom(profile_dir / direction / "additional.lst", "domains")
-            all_values[direction][0].extend({"domain_suffix": d} for d in custom_d)
         # Exclusion is what guarantees DIRECT precedence for any overlap in Podkop.
         # Remove exact duplicates here to keep the VPN artifact smaller; broader overlaps
         # remain represented accurately in both source lists.
@@ -249,6 +264,7 @@ def build(profile, sing_box):
         for direction, domains, subnets in (("vpn", vpn_domains, vpn_cidrs), ("direct", all_values["direct"][0], all_values["direct"][1])):
             domains = sorted(set((json.dumps(x, sort_keys=True) for x in domains)))
             domains = [json.loads(x) for x in domains]
+            domains = aggregate_domain_selectors(domains)
             subnets = sorted(set(subnets), key=ip_sort_key)
             for label, rules in (("domains", domains), ("subnets", [{"ip_cidr": subnets}] if subnets else [])):
                 doc = {"version": 3, "rules": rules}

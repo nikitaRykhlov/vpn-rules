@@ -11,6 +11,12 @@
       "url": "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-category-ip-geo-detect.srs",
       "format": "srs",
       "kind": "ruleset"
+    },
+    {
+      "name": "additional-direct-domains",
+      "path": "additional.lst",
+      "format": "lst",
+      "kind": "domains"
     }
   ]
 }
