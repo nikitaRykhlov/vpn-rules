@@ -27,6 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Build the current published branch rather than fetching an event SHA that may no longer be advertised.
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
