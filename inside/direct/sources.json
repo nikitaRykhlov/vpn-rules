@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "name": "ru-direct-full",
+      "url": "https://github.com/kyoresuas/ru-direct/releases/latest/download/ru-full.singbox.json",
+      "format": "json",
+      "kind": "ruleset"
+    },
+    {
+      "name": "sagernet-category-ip-geo-detect",
+      "url": "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-category-ip-geo-detect.srs",
+      "format": "srs",
+      "kind": "ruleset"
+    }
+  ]
+}

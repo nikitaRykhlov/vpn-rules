@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "name": "itdog-russia-inside",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/latest/download/russia_inside.srs",
+      "format": "srs",
+      "kind": "ruleset"
+    },
+    {
+      "name": "itdog-telegram-domains",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/telegram.lst",
+      "format": "lst",
+      "kind": "domains"
+    },
+    {
+      "name": "itdog-telegram-ipv4",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Subnets/IPv4/telegram.lst",
+      "format": "lst",
+      "kind": "subnets"
+    },
+    {
+      "name": "itdog-telegram-ipv6",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Subnets/IPv6/telegram.lst",
+      "format": "lst",
+      "kind": "subnets"
+    }
+  ]
+}

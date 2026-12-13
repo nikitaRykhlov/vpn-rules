@@ -1,0 +1,50 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+SPEC = importlib.util.spec_from_file_location("build", Path(__file__).parents[1] / "scripts" / "build.py")
+build = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(build)
+
+
+class RuleSetParsingTests(unittest.TestCase):
+    def test_domain_types_are_preserved(self):
+        domains, subnets = build.parse_ruleset({"version": 3, "rules": [
+            {"domain": ["EXAMPLE.com"]},
+            {"domain_suffix": ["sub.example.com"]},
+            {"domain_keyword": ["needle"]},
+            {"domain_regex": ["^foo\\.example\\.com$"]},
+        ]}, "fixture")
+        self.assertEqual(subnets, [])
+        self.assertIn({"domain": "example.com"}, domains)
+        self.assertIn({"domain_suffix": "sub.example.com"}, domains)
+        self.assertIn({"domain_keyword": "needle"}, domains)
+        self.assertIn({"domain_regex": "^foo\\.example\\.com$"}, domains)
+
+    def test_cidr_is_canonicalized(self):
+        domains, subnets = build.parse_ruleset({"version": 3, "rules": [
+            {"ip_cidr": ["192.0.2.1", "2001:db8::1/32"]}
+        ]}, "fixture")
+        self.assertEqual(domains, [])
+        self.assertEqual(set(subnets), {"192.0.2.1/32", "2001:db8::/32"})
+
+    def test_mixed_domain_and_ip_rule_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "mixes domain and IP"):
+            build.parse_ruleset({"version": 3, "rules": [
+                {"domain_suffix": ["example.com"], "ip_cidr": ["192.0.2.0/24"]}
+            ]}, "fixture")
+
+    def test_unknown_selector_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "cannot preserve"):
+            build.parse_ruleset({"version": 3, "rules": [{"port": [443]}]}, "fixture")
+
+    def test_wildcard_custom_domain_means_suffix(self):
+        self.assertEqual(build.normalize_domain("*.Example.COM."), "example.com")
+
+    def test_invalid_domain_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "invalid domain"):
+            build.normalize_domain("https://example.com")
+
+
+if __name__ == "__main__":
+    unittest.main()

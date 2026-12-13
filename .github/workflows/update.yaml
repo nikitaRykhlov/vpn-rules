@@ -1,0 +1,70 @@
+name: Update rule sets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'inside/vpn/**'
+      - 'inside/direct/**'
+      - '*/vpn/**'
+      - '*/direct/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/update.yaml'
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vpn-rules-update
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned sing-box
+        shell: bash
+        run: |
+          set -euo pipefail
+          version='1.14.4'
+          archive="sing-box-${version}-linux-amd64.tar.gz"
+          curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 \
+            "https://github.com/SagerNet/sing-box/releases/download/v${version}/${archive}" \
+            --output /tmp/sing-box.tar.gz
+          mkdir -p /tmp/sing-box-bin
+          tar -xzf /tmp/sing-box.tar.gz -C /tmp/sing-box-bin --strip-components=1
+          install /tmp/sing-box-bin/sing-box /usr/local/bin/sing-box
+          sing-box version
+      - name: Test build logic
+        run: python -m unittest discover -s tests -v
+      - name: Build all profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          found=0
+          for profile_dir in */vpn; do
+            [[ -d "$profile_dir" ]] || continue
+            profile="${profile_dir%/vpn}"
+            python scripts/build.py --profile "$profile"
+            found=1
+          done
+          [[ "$found" == 1 ]]
+      - name: Commit changed rule sets
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add '*/dist/*.srs'
+          if git diff --cached --quiet; then
+            echo 'Rule sets are unchanged.'
+          else
+            git commit -m 'chore: update compiled rule sets'
+            git push
+          fi
