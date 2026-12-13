@@ -29,7 +29,7 @@ Podkop поддерживает `.srs` для удалённых списков 
 
 ### Подключённые источники
 
-`inside/vpn/sources.json` использует ITDog Russia Inside как SRS и Telegram из исходных `Services/telegram.lst`, `Subnets/IPv4/telegram.lst` и `Subnets/IPv6/telegram.lst`. Russia Inside сам по себе не включает Telegram. У upstream есть Telegram SRS, но его генератор объединяет домены и IP в одном правиле. В этой конфигурации используются исходные отдельные списки, чтобы домены и IP/CIDR независимо попадали в нужные выходы и не менять семантику составного правила.
+`inside/vpn/sources.json` использует ITDog Russia Inside из `Russia/inside-raw.lst` и Telegram из исходных `Services/telegram.lst`, `Subnets/IPv4/telegram.lst` и `Subnets/IPv6/telegram.lst`. Upstream сам компилирует `inside-raw.lst` в SRS как `domain_suffix`, поэтому сборка получает тот же набор доменных правил из текстового источника. Russia Inside сам по себе не включает Telegram. У upstream есть Telegram SRS, но его генератор объединяет домены и IP в одном правиле; здесь используются отдельные исходные списки, чтобы домены и IP/CIDR независимо попадали в соответствующие выходы.
 
 `inside/direct/sources.json` использует полный `ru-full.singbox.json` из RU Direct и `geosite-category-ip-geo-detect.srs` из SagerNet. RU Direct отдаёт готовый sing-box rule-set; используется именно полный уровень и исходные selectors сохраняются.
 

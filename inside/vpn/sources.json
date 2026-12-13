@@ -2,9 +2,9 @@
   "sources": [
     {
       "name": "itdog-russia-inside",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/latest/download/russia_inside.srs",
-      "format": "srs",
-      "kind": "ruleset"
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Russia/inside-raw.lst",
+      "format": "lst",
+      "kind": "domains"
     },
     {
       "name": "itdog-telegram-domains",
