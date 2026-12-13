@@ -120,6 +120,22 @@ def ip_sort_key(value):
     return (network.version, int(network.network_address), network.prefixlen)
 
 
+def render_domain_list(rules):
+    """Render a readable review artifact without discarding selector types."""
+    lines = ["# Review only; this file is not a Podkop-importable domain list."]
+    for key in DOMAIN_KEYS:
+        values = sorted({rule[key] for rule in rules if key in rule})
+        if not values:
+            continue
+        lines.extend(["", f"# selector: {key}"])
+        lines.extend(values)
+    return "\n".join(lines) + "\n"
+
+
+def render_subnet_list(subnets):
+    return "# Review only; one normalized IP/CIDR per line.\n" + "\n".join(subnets) + "\n"
+
+
 def parse_ruleset(document, source_name):
     if not isinstance(document, dict) or not isinstance(document.get("rules"), list):
         fail(f"{source_name}: expected sing-box rule-set JSON with rules array")
@@ -236,6 +252,12 @@ def build(profile, sing_box):
                 output = stage / f"{direction}-{label}.srs"
                 compile_set(source_path, output, sing_box)
                 outputs[output.name] = output
+                review_output = stage / f"{direction}-{label}.lst"
+                if label == "domains":
+                    review_output.write_text(render_domain_list(domains), encoding="utf-8")
+                else:
+                    review_output.write_text(render_subnet_list(subnets), encoding="utf-8")
+                outputs[review_output.name] = review_output
         dist = profile_dir / "dist"
         dist.mkdir(exist_ok=True)
         # Publish as one directory swap so failures never expose partial outputs.

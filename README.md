@@ -1,59 +1,61 @@
 # VPN Rules
 
-Агрегатор списков маршрутизации для Podkop и sing-box. Источники и пользовательские списки лежат по профилям; общий сборщик не требует изменений для добавления профиля. Сейчас включён только `inside`.
+A rule-list aggregator for Podkop and sing-box. Sources, custom lists, and generated artifacts are organized by routing profile. The shared builder can build additional profiles without profile-specific code. Only the `inside` profile is currently included.
 
-## Стабильные ссылки для Podkop
+## Stable URLs for Podkop
 
-После первого успешного запуска GitHub Actions файлы доступны по постоянным адресам:
+After the first successful GitHub Actions run, the files will be available at these stable URLs:
 
-- Домены через VPN: `https://raw.githubusercontent.com/<OWNER>/<REPO>/main/inside/dist/vpn-domains.srs`
-- Подсети через VPN: `https://raw.githubusercontent.com/<OWNER>/<REPO>/main/inside/dist/vpn-subnets.srs`
-- Домены DIRECT: `https://raw.githubusercontent.com/<OWNER>/<REPO>/main/inside/dist/direct-domains.srs`
-- Подсети DIRECT: `https://raw.githubusercontent.com/<OWNER>/<REPO>/main/inside/dist/direct-subnets.srs`
+- VPN domains: `https://raw.githubusercontent.com/<OWNER>/<REPO>/main/inside/dist/vpn-domains.srs`
+- VPN subnets: `https://raw.githubusercontent.com/<OWNER>/<REPO>/main/inside/dist/vpn-subnets.srs`
+- DIRECT domains: `https://raw.githubusercontent.com/<OWNER>/<REPO>/main/inside/dist/direct-domains.srs`
+- DIRECT subnets: `https://raw.githubusercontent.com/<OWNER>/<REPO>/main/inside/dist/direct-subnets.srs`
 
-Замените `<OWNER>/<REPO>` на владельца и имя этого GitHub-репозитория. При публичном репозитории эти URL остаются неизменными. В Podkop добавьте VPN файлы в **Remote Domain Lists** и **Remote Subnet Lists** секции типа **VPN**; DIRECT файлы — в секцию типа **Exclusion**. Уберите из конфигурации пересекающиеся встроенные списки, если хотите использовать именно эту агрегацию.
+The same directory will contain `.lst` versions of these four sets for quick review in GitHub's web interface. These are review-only files: domain `.lst` files group entries by selector type and are not intended for Podkop. Use only `.srs` files on the router.
 
-### Приоритет DIRECT
+Replace `<OWNER>/<REPO>` with this GitHub repository's owner and name. The URLs remain stable as long as the repository is public. In Podkop, add the VPN files to **Remote Domain Lists** and **Remote Subnet Lists** in a section of type **VPN**. Add the DIRECT files to a separate section of type **Exclusion**. Remove overlapping built-in lists from the router if you want to use this aggregation as the source of truth.
 
-В Podkop `Exclusion` предназначен для исключения доменов и подсетей из маршрутизации любой секции. Поэтому DIRECT списки подключаются именно к отдельной секции **Exclusion**: это надёжно задаёт DIRECT выше правил VPN, включая пересечения суффиксов и подсетей. Списки VPN добавляются только в секцию туннеля типа **VPN**. Остальной трафик остаётся обычным прямым трафиком. Настройка не зависит от порядка VPN-секций.
+### DIRECT precedence
 
-Podkop поддерживает `.srs` для удалённых списков доменов и подсетей. Ссылки на SRS можно использовать непосредственно, вложенные ссылки не нужны.
+Podkop's **Exclusion** connection type excludes matching domains and subnets from routing through any section. Add the DIRECT lists to a dedicated Exclusion section to ensure direct routing takes precedence over VPN rules, including overlapping suffixes and subnets. Add the VPN lists only to the VPN tunnel section. Unmatched traffic remains direct. This does not depend on the order of VPN sections.
 
-## Управление списками
+Podkop supports `.srs` files in remote domain and subnet lists, so the URLs can be used directly without nested lists.
 
-- VPN-домены: редактируйте [`inside/vpn/additional.lst`](inside/vpn/additional.lst). Один домен на строку; домен применяется также ко всем поддоменам. Начальный элемент — `glassdoor.com`.
-- DIRECT-домены: редактируйте [`inside/direct/additional.lst`](inside/direct/additional.lst) тем же способом. Изначально файл пустой.
-- Внешние источники: добавляйте записи в JSON-манифест направления. Настройки источника: `name`, `url`, `format` (`txt`, `lst`, `json`, `srs`) и `kind` (`ruleset`, `domains`, `subnets`; для текстовых файлов допускается `auto`).
+## Managing lists
 
-Пользовательские списки являются обычным текстом, поэтому их можно менять через веб-интерфейс GitHub. Любой коммит в правила/сборщик запускает workflow без ожидания расписания.
+- VPN domains: edit [`inside/vpn/additional.lst`](inside/vpn/additional.lst). Put one domain on each line; it matches the domain and its subdomains. The initial entry is `glassdoor.com`.
+- DIRECT domains: edit [`inside/direct/additional.lst`](inside/direct/additional.lst) the same way. The file is empty initially.
+- External sources: add entries to a direction's JSON manifest. Each source uses `name`, `url`, `format` (`txt`, `lst`, `json`, or `srs`), and `kind` (`ruleset`, `domains`, or `subnets`; text sources may also use `auto`).
 
-### Подключённые источники
+Custom lists are plain text and can be edited through GitHub's web interface. A commit that changes source files or the builder triggers the workflow immediately; it does not wait for the schedule.
 
-`inside/vpn/sources.json` использует ITDog Russia Inside из `Russia/inside-raw.lst` и Telegram из исходных `Services/telegram.lst`, `Subnets/IPv4/telegram.lst` и `Subnets/IPv6/telegram.lst`. Upstream сам компилирует `inside-raw.lst` в SRS как `domain_suffix`, поэтому сборка получает тот же набор доменных правил из текстового источника. Russia Inside сам по себе не включает Telegram. У upstream есть Telegram SRS, но его генератор объединяет домены и IP в одном правиле; здесь используются отдельные исходные списки, чтобы домены и IP/CIDR независимо попадали в соответствующие выходы.
+### Configured sources
 
-`inside/direct/sources.json` использует полный `ru-full.singbox.json` из RU Direct и `geosite-category-ip-geo-detect.srs` из SagerNet. RU Direct отдаёт готовый sing-box rule-set; используется именно полный уровень и исходные selectors сохраняются.
+`inside/vpn/sources.json` uses ITDog Russia Inside from `Russia/inside-raw.lst` and Telegram from the source files `Services/telegram.lst`, `Subnets/IPv4/telegram.lst`, and `Subnets/IPv6/telegram.lst`. Upstream compiles `inside-raw.lst` into an SRS containing `domain_suffix` rules, so the build uses the same domain rules from the text source. Russia Inside does not include Telegram. Upstream also publishes a Telegram SRS, but its generator combines domains and IPs in one rule; this profile uses the separate source files so domains and IP/CIDR entries can be placed in the corresponding outputs.
 
-### Поддерживаемая семантика
+`inside/direct/sources.json` uses the full `ru-full.singbox.json` from RU Direct and `geosite-category-ip-geo-detect.srs` from SagerNet. It uses the full RU Direct tier and preserves the source selectors supported by the builder.
 
-TXT/LST могут содержать домены либо IP/CIDR. В JSON/SRS сохраняются exact domain, suffix, keyword, regex и `ip_cidr`. По модели Headless Rule sing-box эти селекторы альтернативны (OR), поэтому rule с доменными selectors и `ip_cidr` можно безопасно разделить между доменным и subnet SRS. Остальные условия в Headless Rule применяются совместно с selectors; правила с портами, network, `invert`, logical rule или неизвестными условиями сборщик отклоняет, поскольку их нельзя разнести на эти два выходных файла без изменения смысла. IP-адреса нормализуются в CIDR, домены приводятся к нижнему регистру, дубликаты удаляются детерминированно.
+### Supported rule semantics
 
-В частности, для поддержки нового класса правил добавляйте его только после явного расширения парсера и теста, сохраняющего его семантику. Сборка не заменяет `dist`, если скачивание, разбор, компиляция или проверка хотя бы одного источника завершились ошибкой; при ошибке переключения каталога предыдущая версия восстанавливается. Пин sing-box — `1.14.4`, совместимый с Podkop 0.7.24 по текущей документации движка; сгенерированные бинарные наборы дополнительно проверяются обратным декодированием.
+TXT/LST sources may contain domains or IP/CIDR entries. JSON/SRS inputs preserve exact domains, suffixes, keywords, regexes, and `ip_cidr`. In sing-box Headless Rules, these selectors are alternatives (OR), so a rule containing domain selectors and `ip_cidr` can be split safely between the domain and subnet SRS files. Other Headless Rule conditions are combined with those selectors; the builder rejects rules with ports, network conditions, `invert`, logical rules, or unknown conditions because splitting them into these two outputs would change their meaning. IP addresses are normalized to CIDR, domains are lowercased, and duplicates are removed deterministically.
 
-## Сборка локально
+Extend the parser for a new rule type only with tests that verify its semantics. The build does not replace `dist` if any source download, parsing, compilation, or validation fails; it restores the previous directory if swapping the generated directory fails. The sing-box compiler is pinned to `1.14.4`, matching the engine version documented for Podkop 0.7.24. Generated binary sets are also checked by decompiling them.
 
-Требуются Python 3 и sing-box `1.14.4` в `PATH`:
+## Build locally
+
+Requirements: Python 3 and sing-box `1.14.4` in `PATH`.
 
 ```sh
 python3 -m unittest discover -s tests -v
 python3 scripts/build.py --profile inside
 ```
 
-Новые профили создаются каталогом `<profile>/{vpn,direct,dist}`, манифестами `sources.json` и файлами `additional.lst`. GitHub Actions автоматически находит каждый каталог с `vpn/sources.json` и собирает его тем же кодом.
+Create additional profiles as `<profile>/{vpn,direct,dist}`, with `sources.json` manifests and `additional.lst` files. GitHub Actions discovers each profile containing `vpn/sources.json` and builds it with the same code.
 
-## Автоматизация
+## Automation
 
-Workflow `.github/workflows/update.yaml` запускается при изменении исходников, каждые шесть часов и вручную. Он ограничивает параллельные запуски, тестирует обработчик, скачивает источники с ограниченными повторами, компилирует и проверяет SRS и коммитит только изменившиеся артефакты. Изменения только в `dist` не запускают новый workflow.
+The `.github/workflows/update.yaml` workflow runs when source files change, every six hours, and on manual dispatch. It prevents concurrent update runs, runs the tests, downloads sources with bounded retries, compiles and validates SRS files, and commits only changed SRS and review `.lst` artifacts. Changes limited to `dist` do not start another workflow run.
 
-## Лицензии и происхождение данных
+## Licenses and data attribution
 
-Код этого репозитория распространяется под MIT (см. [LICENSE](LICENSE)). Списки остаются данными их авторов и могут иметь отдельные условия. Перед производным распространением проверьте лицензии/уведомления в первоисточниках: [ITDog allow-domains](https://github.com/itdoginfo/allow-domains), [RU Direct](https://github.com/kyoresuas/ru-direct) (репозиторий указывает MIT) и [SagerNet sing-geosite](https://github.com/SagerNet/sing-geosite). Сборка не удаляет и не переопределяет upstream notices, если они присутствуют в самом формате данных.
+The code in this repository is licensed under MIT (see [LICENSE](LICENSE)). The lists remain data from their respective authors and may have separate terms. Check the licenses and notices in the upstream sources before redistributing derived data: [ITDog allow-domains](https://github.com/itdoginfo/allow-domains), [RU Direct](https://github.com/kyoresuas/ru-direct) (the repository specifies MIT), and [SagerNet sing-geosite](https://github.com/SagerNet/sing-geosite). The build does not preserve upstream metadata that is not represented in the source rule-set format.

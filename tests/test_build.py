@@ -52,6 +52,23 @@ class RuleSetParsingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid domain"):
             build.normalize_domain("https://example.com")
 
+    def test_domain_review_list_preserves_selector_type(self):
+        rendered = build.render_domain_list([
+            {"domain_suffix": "example.com"},
+            {"domain": "exact.example.org"},
+            {"domain_keyword": "needle"},
+        ])
+        self.assertIn("# selector: domain\nexact.example.org", rendered)
+        self.assertIn("# selector: domain_suffix\nexample.com", rendered)
+        self.assertIn("# selector: domain_keyword\nneedle", rendered)
+        self.assertIn("not a Podkop-importable", rendered)
+
+    def test_subnet_review_list_is_normalized_text(self):
+        self.assertEqual(
+            build.render_subnet_list(["192.0.2.0/24"]),
+            "# Review only; one normalized IP/CIDR per line.\n192.0.2.0/24\n",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
