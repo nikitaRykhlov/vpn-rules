@@ -26,9 +26,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          # Build the current published branch rather than fetching an event SHA that may no longer be advertised.
+          # This repository uses SHA-256 object IDs; checkout v7 initializes the workspace with the matching format.
           ref: main
       - uses: actions/setup-python@v5
         with:
