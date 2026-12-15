@@ -25,6 +25,18 @@
       "kind": "subnets"
     },
     {
+      "name": "itdog-google-meet",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/latest/download/google_meet.srs",
+      "format": "srs",
+      "kind": "ruleset"
+    },
+    {
+      "name": "itdog-google-meet-ipv4",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/refs/heads/main/Subnets/IPv4/google_meet.lst",
+      "format": "lst",
+      "kind": "subnets"
+    },
+    {
       "name": "additional-vpn-domains",
       "path": "additional.lst",
       "format": "lst",
